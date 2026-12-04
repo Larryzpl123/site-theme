@@ -92,6 +92,19 @@
   .md a:has(> img){text-decoration:none}
   .md strong{font-weight:600;color:var(--ink)}
   .md img,.md video{max-width:100%;height:auto;border-radius:6px}
+  /* figures (images on a white background) can be shown in dark colours; one button on each figure switches them all,
+     and the choice is kept in localStorage for every project page. Off by default */
+  .fig-wrap{position:relative;display:inline-block;max-width:100%;vertical-align:top}
+  .fig-wrap > img{display:block}
+  :root.figs-dark .fig-wrap > img{filter:invert(.9) hue-rotate(180deg)}
+  .fig-mode{position:absolute;top:10px;right:10px;width:32px;height:32px;padding:0;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;border:1px solid #D5DAE1;background:#fff;color:#535B68;opacity:.85}
+  .fig-mode:hover{opacity:1;border-color:#1F3A5F;color:#1F3A5F}
+  :root.figs-dark .fig-mode{border-color:#30363D;background:#161B22;color:#C9D1D9}
+  :root.figs-dark .fig-mode:hover{border-color:#79A8FF;color:#79A8FF}
+  .fig-mode svg{width:15px;height:15px;display:none}
+  .fig-mode svg.icon-sun{display:block}
+  :root.figs-dark .fig-mode svg.icon-sun{display:none}
+  :root.figs-dark .fig-mode svg.icon-moon{display:block}
   .md p > a > img[src*="badge"],.md p > a > img[src*="shields.io"]{border-radius:0;vertical-align:middle}
   .md hr{border:0;border-top:1px solid var(--line);margin:32px 0}
   .md blockquote{border-left:2px solid var(--accent);padding:2px 0 2px 16px;color:var(--ink-soft)}
@@ -183,6 +196,49 @@
   })();
 </script>
 <script src="https://larryzpl123.github.io/rail.js"></script>
+<script>
+  // figures: an image counts as one when most of its border is near-white (a plot on a white page). Photos and
+  // badges are left alone; so is any image the browser will not let a page read (another site's).
+  (function () {
+    var KEY = 'figure-theme', root = document.documentElement, figs = [];
+    var SUN = '<svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="M4.93 4.93l1.41 1.41"/><path d="M17.66 17.66l1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="M6.34 17.66l-1.41 1.41"/><path d="M19.07 4.93l-1.41 1.41"/></svg>';
+    var MOON = '<svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+    function dark() { try { return localStorage.getItem(KEY) === 'dark'; } catch (e) { return false; } }
+    function apply() {
+      var d = dark(); root.classList.toggle('figs-dark', d);
+      figs.forEach(function (b) { var t = d ? 'Show figures in light colours' : 'Show figures in dark colours'; b.title = t; b.setAttribute('aria-label', t); });
+    }
+    function whiteBorder(img) {
+      try {
+        var w = img.naturalWidth, h = img.naturalHeight; if (w < 80 || h < 60) return false;
+        var c = document.createElement('canvas'), k = Math.min(1, 400 / w); c.width = Math.round(w * k); c.height = Math.round(h * k);
+        var g = c.getContext('2d'); g.drawImage(img, 0, 0, c.width, c.height);
+        var d = g.getImageData(0, 0, c.width, c.height).data, n = 0, white = 0;
+        function px(x, y) { var i = 4 * (y * c.width + x); n++; if (d[i + 3] < 20 || (d[i] > 235 && d[i + 1] > 235 && d[i + 2] > 235)) white++; }
+        for (var x = 0; x < c.width; x += 2) { px(x, 0); px(x, c.height - 1); }
+        for (var y = 0; y < c.height; y += 2) { px(0, y); px(c.width - 1, y); }
+        return white / n > 0.85;
+      } catch (e) { return false; }   // another site's image: the browser does not let the page read it
+    }
+    function check(img) {
+      if (img.closest('.fig-wrap') || !whiteBorder(img)) return;
+      var wrap = document.createElement('span'); wrap.className = 'fig-wrap';
+      img.parentNode.insertBefore(wrap, img); wrap.appendChild(img);
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'fig-mode'; b.innerHTML = SUN + MOON;
+      b.addEventListener('click', function (e) {
+        e.preventDefault(); e.stopPropagation();    // a figure inside a link must not follow it
+        try { localStorage.setItem(KEY, dark() ? 'light' : 'dark'); } catch (er) {}
+        apply();
+      });
+      wrap.appendChild(b); figs.push(b); apply();
+    }
+    document.querySelectorAll('.md img').forEach(function (img) {
+      if (img.complete && img.naturalWidth) check(img); else img.addEventListener('load', function () { check(img); }, { once: true });
+    });
+    addEventListener('storage', function (e) { if (e.key === KEY) apply(); });
+    apply();
+  })();
+</script>
 <script>
   // GitHub links bare URLs in a README; kramdown does not, so do it here (outside code and existing links).
   (function () {

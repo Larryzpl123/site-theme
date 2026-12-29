@@ -152,7 +152,58 @@
   <div class="kicker"><span>GitHub &middot; {{ site.github.repository_nwo }}</span><a class="repo-btn" href="{{ site.github.repository_url }}" title="Repository on GitHub">Repo &rarr;</a></div>
   {%- endif %}
   <main class="md">
+{%- comment -%}
+  kramdown starts an ordered list at any "2012. " that begins a line, even in the middle of a paragraph, and renumbers it
+  from 1 (GitHub's renderer only lets a list starting at 1 break into a paragraph). So, for Markdown pages, escape the dot
+  ("2012\. ") on such lines before converting: a line that starts with a number other than 1 and a dot, directly under a
+  line of ordinary paragraph text, outside code fences and outside a list. Everything else is passed through unchanged.
+{%- endcomment -%}
+{%- assign ext = page.path | split: "." | last | downcase -%}
+{%- if ext == "md" or ext == "markdown" -%}
+{%- assign nl = "
+" -%}
+{%- assign lines = page.content | split: nl -%}
+{%- assign fence = false -%}{%- assign prev_para = false -%}{%- assign in_list = false -%}{%- assign prev_blank = true -%}
+{%- capture fixed -%}
+{%- for line in lines -%}
+{%- assign t = line | strip -%}
+{%- assign q = t -%}
+{%- for i in (1..4) -%}{%- assign c0 = q | slice: 0 -%}{%- if c0 == ">" -%}{%- assign q = q | remove_first: ">" | strip -%}{%- endif -%}{%- endfor -%}
+{%- assign c3 = q | slice: 0, 3 -%}
+{%- assign out = line -%}
+{%- if c3 == "```" or c3 == "~~~" -%}
+  {%- if fence -%}{%- assign fence = false -%}{%- else -%}{%- assign fence = true -%}{%- endif -%}
+  {%- assign prev_para = false -%}{%- assign prev_blank = false -%}
+{%- elsif fence -%}
+{%- elsif q == "" -%}
+  {%- assign prev_para = false -%}{%- assign prev_blank = true -%}
+{%- else -%}
+  {%- assign first = q | split: " " | first -%}
+  {%- assign last_ch = first | slice: -1 -%}
+  {%- assign num = first | remove: "." -%}
+  {%- assign num_back = num | plus: 0 | append: "" -%}
+  {%- assign want = num.size | plus: 1 -%}
+  {%- assign is_ol = false -%}{%- if last_ch == "." and num != "" and num_back == num and first.size == want -%}{%- assign is_ol = true -%}{%- endif -%}
+  {%- assign is_ul = false -%}{%- if first == "-" or first == "*" or first == "+" -%}{%- assign is_ul = true -%}{%- endif -%}
+  {%- assign lead = line | slice: 0 -%}
+  {%- assign indented = false -%}{%- if lead == " " or lead == "	" -%}{%- assign indented = true -%}{%- endif -%}
+  {%- if prev_blank -%}
+    {%- if is_ol or is_ul -%}{%- assign in_list = true -%}{%- elsif indented and in_list -%}{%- else -%}{%- assign in_list = false -%}{%- endif -%}
+  {%- elsif is_ol and prev_para and in_list == false and num != "1" -%}
+    {%- assign from = first | append: " " -%}{%- assign to = num | append: "\. " -%}
+    {%- assign out = line | replace_first: from, to -%}
+  {%- endif -%}
+  {%- assign c1 = q | slice: 0 -%}
+  {%- if is_ol or is_ul or c1 == "#" or c1 == "|" or c1 == "<" -%}{%- assign prev_para = false -%}{%- else -%}{%- assign prev_para = true -%}{%- endif -%}
+  {%- assign prev_blank = false -%}
+{%- endif -%}
+{{ out }}
+{% endfor -%}
+{%- endcapture -%}
+{{ fixed | markdownify }}
+{%- else -%}
 {{ content }}
+{%- endif -%}
   </main>
   </div>
   <footer><div>&copy; {{ site.time | date: '%Y' }} Peilin Larry Zhong</div><div><a href="https://larryzpl123.github.io/projects.html">All projects</a></div></footer>

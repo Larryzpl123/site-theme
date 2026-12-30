@@ -109,6 +109,10 @@
   .md hr{border:0;border-top:1px solid var(--line);margin:32px 0}
   .md blockquote{border-left:2px solid var(--accent);padding:2px 0 2px 16px;color:var(--ink-soft)}
   .md blockquote > :last-child{margin-bottom:0}
+  /* GitHub's alerts: > [!NOTE] and so on */
+  .md blockquote.alert .alert-title{font-family:var(--font-mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);margin:0 0 6px}
+  .md blockquote.alert-warning,.md blockquote.alert-caution{border-left-color:var(--real)}
+  .md blockquote.alert-warning .alert-title,.md blockquote.alert-caution .alert-title{color:var(--real)}
   .md code{font-family:var(--font-mono);font-size:.86em;background:var(--bg-elev);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
   .md pre{background:var(--bg-elev);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;line-height:1.5}
   .md pre code{font-size:13px;background:none;border:0;padding:0}
@@ -282,6 +286,30 @@
     });
     addEventListener('storage', function (e) { if (e.key === KEY) apply(); });
     apply();
+  })();
+</script>
+<script>
+  // Two more things GitHub does to a README and kramdown does not.
+  (function () {
+    var md = document.querySelector('.md'); if (!md) return;
+    // 1. "/img/x.png" means the top of the repository; here it would mean the top of larryzpl123.github.io
+    var repo = '/' + location.pathname.split('/')[1] + '/';
+    ['src', 'href'].forEach(function (k) {
+      md.querySelectorAll('[' + k + '^="/"]').forEach(function (el) {
+        var u = el.getAttribute(k);
+        if (repo !== '//' && u.slice(0, 2) !== '//' && u.indexOf(repo) !== 0) el.setAttribute(k, repo + u.slice(1));
+      });
+    });
+    // 2. alerts: a quote whose first line is [!NOTE], [!TIP], [!IMPORTANT], [!WARNING] or [!CAUTION]
+    md.querySelectorAll('blockquote > p:first-child').forEach(function (p) {
+      var t = p.firstChild, m = t && t.nodeType === 3 && t.nodeValue.match(/^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/i);
+      if (!m) return;
+      t.nodeValue = t.nodeValue.slice(m[0].length);
+      while (p.firstChild && (p.firstChild.nodeName === 'BR' || (p.firstChild.nodeType === 3 && !p.firstChild.nodeValue.trim()))) p.removeChild(p.firstChild);
+      var h = document.createElement('p'); h.className = 'alert-title'; h.textContent = m[1];
+      p.parentNode.classList.add('alert', 'alert-' + m[1].toLowerCase()); p.parentNode.insertBefore(h, p);
+      if (!p.firstChild) p.remove();
+    });
   })();
 </script>
 <script>

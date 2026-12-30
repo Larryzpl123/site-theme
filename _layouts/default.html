@@ -283,7 +283,7 @@
 </script>
 <script src="https://larryzpl123.github.io/rail.js"></script>
 <script>
-  // figures: an image counts as one when most of its border is near-white (a plot on a white page). Photos and
+  // figures: an image counts as one when most of its border is white or light grey (a plot on a white page, a screenshot with a window shadow). Photos and
   // badges are left alone; so is any image the browser will not let a page read (another site's).
   (function () {
     var KEY = 'figure-theme', root = document.documentElement, figs = [];
@@ -300,7 +300,7 @@
         var c = document.createElement('canvas'), k = Math.min(1, 400 / w); c.width = Math.round(w * k); c.height = Math.round(h * k);
         var g = c.getContext('2d'); g.drawImage(img, 0, 0, c.width, c.height);
         var d = g.getImageData(0, 0, c.width, c.height).data, n = 0, white = 0;
-        function px(x, y) { var i = 4 * (y * c.width + x); n++; if (d[i + 3] < 20 || (d[i] > 235 && d[i + 1] > 235 && d[i + 2] > 235)) white++; }
+        function px(x, y) { var i = 4 * (y * c.width + x); n++; var lo = Math.min(d[i], d[i + 1], d[i + 2]), hi = Math.max(d[i], d[i + 1], d[i + 2]); if (d[i + 3] < 20 || (lo > 205 && hi - lo < 12)) white++; }
         for (var x = 0; x < c.width; x += 2) { px(x, 0); px(x, c.height - 1); }
         for (var y = 0; y < c.height; y += 2) { px(0, y); px(c.width - 1, y); }
         return white / n > 0.85;

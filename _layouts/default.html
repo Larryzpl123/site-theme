@@ -121,6 +121,7 @@
   .md th,.md td{padding:7px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
   .md th{font-family:var(--font-mono);font-weight:500;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);border-bottom-color:var(--muted)}
   .md td code{white-space:nowrap}
+  .md .mermaid-fig{margin:0 0 16px;overflow-x:auto;text-align:center} .md .mermaid-fig svg{max-width:100%;height:auto}
   .md .katex-display{overflow-x:auto;overflow-y:hidden;padding:4px 0}
   /* code colours (Rouge), from the site palette */
   .highlight .c,.highlight .c1,.highlight .cm,.highlight .cs,.highlight .cp{color:var(--muted);font-style:italic}
@@ -160,7 +161,10 @@
   kramdown starts an ordered list at any "2012. " that begins a line, even in the middle of a paragraph, and renumbers it
   from 1 (GitHub's renderer only lets a list starting at 1 break into a paragraph). So, for Markdown pages, escape the dot
   ("2012\. ") on such lines before converting: a line that starts with a number other than 1 and a dot, directly under a
-  line of ordinary paragraph text, outside code fences and outside a list. Everything else is passed through unchanged.
+  line of ordinary paragraph text, outside code fences and outside a list.
+  Second fix: GitHub also takes $x$ as inline maths, kramdown only $$x$$. So $x$ becomes $$x$$, by GitHub's rule: a space,
+  "(" or the like before it, no space just inside the dollars, no letter or digit after. "$5 and $10" stays as it is, and so
+  do code, \$ and lines that already have $$. Everything else is passed through unchanged.
 {%- endcomment -%}
 {%- assign ext = page.path | split: "." | last | downcase -%}
 {%- if ext == "md" or ext == "markdown" -%}
@@ -168,6 +172,7 @@
 " -%}
 {%- assign lines = page.content | split: nl -%}
 {%- assign fence = false -%}{%- assign prev_para = false -%}{%- assign in_list = false -%}{%- assign prev_blank = true -%}
+{%- assign open_after = " ([{*_|>,;:-'" | append: '"' -%}{%- assign close_before = " ¤.,;:!?)]}*_|<-'" | append: '"' -%}
 {%- capture fixed -%}
 {%- for line in lines -%}
 {%- assign t = line | strip -%}
@@ -201,6 +206,38 @@
   {%- if is_ol or is_ul or c1 == "#" or c1 == "|" or c1 == "<" -%}{%- assign prev_para = false -%}{%- else -%}{%- assign prev_para = true -%}{%- endif -%}
   {%- assign prev_blank = false -%}
 {%- endif -%}
+{%- if fence == false and out contains "$" -%}{%- unless out contains "$$" -%}
+  {%- assign esc = out | replace: "\$", "&#36;" -%}
+  {%- assign codes = esc | append: "¤" | split: "`" -%}
+  {%- capture out -%}
+  {%- for seg in codes -%}
+    {%- unless forloop.first -%}`{%- endunless -%}
+    {%- assign odd = forloop.index0 | modulo: 2 -%}
+    {%- if odd == 1 -%}{{ seg | replace: "&#36;", "\$" }}{%- else -%}
+      {%- assign ps = seg | append: "¤" | split: "$" -%}{%- assign after_math = false -%}{%- assign before = " " -%}
+      {%- comment -%} a line that is nothing but $x$ (after a list marker or ">") gets a zero-width space, or kramdown makes it a display {%- endcomment -%}
+      {%- assign head = ps[0] | strip -%}{%- if is_ol and head == first -%}{%- assign head = "" -%}{%- endif -%}{%- assign head = head | remove: "-" | remove: "*" | remove: "+" | remove: ">" | strip -%}
+      {%- assign tail = ps[2] | remove: "¤" | strip -%}{%- assign whole = false -%}{%- if codes.size == 1 and ps.size == 3 and head == "" and tail == "" -%}{%- assign whole = true -%}{%- endif -%}
+      {%- for part in ps -%}
+        {%- if forloop.first -%}{{ part }}
+        {%- else -%}
+          {%- assign is_math = false -%}
+          {%- unless after_math or forloop.last -%}
+            {%- assign k = forloop.index -%}
+            {%- assign a = part | slice: 0 -%}{%- assign z = part | slice: -1 -%}{%- assign n = ps[k] | slice: 0 -%}
+            {%- if part != "" and a != " " and z != " " and open_after contains before and close_before contains n -%}{%- assign is_math = true -%}{%- endif -%}
+          {%- endunless -%}
+          {%- if is_math -%}$${{ part }}$${%- if whole -%}&#8203;{%- endif -%}{%- assign after_math = true -%}
+          {%- elsif after_math -%}{{ part }}{%- assign after_math = false -%}
+          {%- else -%}${{ part }}{%- endif -%}
+        {%- endif -%}
+        {%- assign before = part | slice: -1 -%}{%- if part == "" -%}{%- assign before = " " -%}{%- endif -%}
+      {%- endfor -%}
+    {%- endif -%}
+  {%- endfor -%}
+  {%- endcapture -%}
+  {%- assign out = out | remove: "¤" -%}
+{%- endunless -%}{%- endif -%}
 {{ out }}
 {% endfor -%}
 {%- endcapture -%}
@@ -328,6 +365,33 @@
       }
       frag.appendChild(document.createTextNode(text.slice(last))); n.parentNode.replaceChild(frag, n);
     });
+  })();
+</script>
+<script>
+  // ```mermaid blocks are drawn as diagrams, in the page's theme; ```math blocks are display maths. Mermaid is loaded only
+  // on pages that have a diagram; if it fails to load or the source has an error, the code block stays as it is.
+  (function () {
+    var md = document.querySelector('.md'); if (!md) return;
+    function blocks(lang) {
+      return [].map.call(md.querySelectorAll('div.language-' + lang + ',pre > code.language-' + lang), function (el) {
+        return { el: el.tagName === 'CODE' ? el.parentNode : el, src: el.textContent.trim() };
+      });
+    }
+    blocks('math').forEach(function (b) { var d = document.createElement('div'); d.textContent = '\\[' + b.src + '\\]'; b.el.replaceWith(d); });
+    var figs = blocks('mermaid'); if (!figs.length) return;
+    var root = document.documentElement, n = 0, last = null;
+    function draw() {
+      var light = root.getAttribute('data-theme') === 'light'; if (light === last) return; last = light;
+      mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', suppressErrorRendering: true, theme: light ? 'neutral' : 'dark' });
+      figs.reduce(function (p, b) {
+        return p.then(function () { return mermaid.render('mermaid-' + (++n), b.src); }).then(function (r) {
+          var d = document.createElement('div'); d.className = 'mermaid-fig'; d.innerHTML = r.svg; b.el.replaceWith(d); b.el = d;
+        }).catch(function () {});
+      }, Promise.resolve());
+    }
+    var s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/mermaid@13.0.0/dist/mermaid.min.js';
+    s.onload = function () { draw(); new MutationObserver(draw).observe(root, { attributes: true, attributeFilter: ['data-theme'] }); };
+    document.head.appendChild(s);
   })();
 </script>
 <script>

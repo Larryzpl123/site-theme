@@ -72,13 +72,11 @@
   footer a{color:var(--ink-soft)}
 
   /* the README column: beside the section rail, as on the main site; centred when the rail is off or there is none */
-  .col{max-width:800px}
-  :root[data-rail="off"] .col,body.no-rail .col{margin-left:auto;margin-right:auto}
-  /* README headings are long: keep each label inside the window, right of the frame */
-  .rail a b{max-width:min(190px,calc(100vw - var(--cl,0px) - 1100px - 56px - 64px));overflow:hidden;text-overflow:ellipsis}
+  :root[data-rail="off"] .col,body.no-rail .col{max-width:800px;margin-left:auto;margin-right:auto}
   body.no-rail .rail-toggle{display:none !important}
   /* the README itself */
-  .md{max-width:800px}
+  /* text stays at a readable 800px; tables, code and the rules above sections use the whole frame, like the top bar */
+  .md > :not(h2,table,pre,hr,div.highlight,figure.highlight,div.highlighter-rouge){max-width:800px}
   .md > :first-child{margin-top:14px}
   .md h1{font-family:var(--font-display);font-weight:500;font-size:clamp(30px,4.6vw,44px);letter-spacing:-.02em;line-height:1.1;margin:14px 0 22px}
   :root[data-theme="light"] .md h1{font-weight:400;font-variation-settings:"opsz" 144}
